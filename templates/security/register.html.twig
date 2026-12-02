@@ -1,0 +1,57 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Inscription — SafarShare{% endblock %}
+
+{% block body %}
+<div style="max-width: 540px; margin: 1.5rem auto;">
+    <div class="card">
+        <h2>Créer un compte SafarShare</h2>
+        <p class="text-muted">Un même compte vous permet de voyager en tant que passager et de publier des trajets en tant que conducteur.</p>
+
+        {% if errors is not empty %}
+            <div class="alert alert-danger">
+                <ul style="margin:0; padding-left:1.2rem;">
+                    {% for err in errors %}<li>{{ err }}</li>{% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <form method="post" action="{{ path('app_register') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('register') }}">
+
+            <div class="form-group">
+                <label for="full_name">Nom complet *</label>
+                <input type="text" id="full_name" name="full_name" value="{{ formData.fullName }}" required>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Adresse email *</label>
+                <input type="email" id="email" name="email" value="{{ formData.email }}" required>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="phone">Téléphone</label>
+                    <input type="text" id="phone" name="phone" value="{{ formData.phone }}" placeholder="+212 6 ...">
+                </div>
+                <div class="form-group">
+                    <label for="city">Ville principale</label>
+                    <input type="text" id="city" name="city" value="{{ formData.city }}">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="bio">Présentation</label>
+                <textarea id="bio" name="bio" rows="2" placeholder="Habitudes de voyage, ponctualité...">{{ formData.bio }}</textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Mot de passe * (6 caractères min.)</label>
+                <input type="password" id="password" name="password" required minlength="6">
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width:100%;">Créer mon compte</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

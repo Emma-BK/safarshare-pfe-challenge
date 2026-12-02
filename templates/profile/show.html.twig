@@ -1,0 +1,71 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ profileUser.fullName }} — Profil SafarShare{% endblock %}
+
+{% block body %}
+<div class="card" style="margin-bottom:1.5rem;">
+    <div style="display:flex; align-items:center; gap:1.2rem; flex-wrap:wrap;">
+        <div style="width:68px; height:68px; border-radius:50%; background:var(--deep-green); color:#fff; display:flex; align-items:center; justify-content:center; font-size:1.5rem; font-weight:800;">
+            {{ profileUser.initials }}
+        </div>
+        <div style="flex:1;">
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+                <h1 style="margin:0;">{{ profileUser.fullName }}</h1>
+                {% if profileUser.driverVerified %}
+                    <span class="badge badge-success">Conducteur vérifié</span>
+                {% endif %}
+                {% if profileUser.reviewsCount > 0 %}
+                    <span class="badge badge-gold">★ {{ profileUser.averageRating }}/5 ({{ profileUser.reviewsCount }} avis)</span>
+                {% endif %}
+            </div>
+            <div class="text-muted" style="margin-top:0.25rem;">
+                {{ profileUser.city ?: 'Maroc' }} · Membre depuis {{ profileUser.createdAt|date('m/Y') }}
+                {% if profileUser.lateCancellationsCount > 0 %}
+                    · <span class="badge badge-danger">{{ profileUser.lateCancellationsCount }} annulation(s) tardive(s)</span>
+                {% endif %}
+            </div>
+            {% if profileUser.bio %}
+                <p style="margin:0.6rem 0 0;">{{ profileUser.bio }}</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="grid-2" style="align-items:start;">
+    <div class="card">
+        <h3>Avis reçus ({{ reviews|length }})</h3>
+        {% for rev in reviews %}
+            <div style="padding:0.75rem 0; border-bottom:1px solid var(--border-color);">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong>{{ rev.author.fullName }}</strong>
+                    <span class="badge badge-gold">★ {{ rev.rating }}/5</span>
+                </div>
+                <div class="text-muted" style="font-size:0.8rem;">
+                    {{ rev.roleContext == 'PASSENGER_TO_DRIVER' ? 'En tant que conducteur' : 'En tant que passager' }}
+                    · {{ rev.trip.title }} · {{ rev.createdAt|date('d/m/Y') }}
+                </div>
+                {% if rev.comment %}
+                    <p style="margin:0.35rem 0 0; font-size:0.92rem;">{{ rev.comment }}</p>
+                {% endif %}
+            </div>
+        {% else %}
+            <p class="text-muted">Aucun avis reçu pour le moment.</p>
+        {% endfor %}
+    </div>
+
+    <div class="card">
+        <h3>Derniers trajets proposés</h3>
+        {% for t in trips %}
+            <div style="padding:0.65rem 0; border-bottom:1px solid var(--border-color); display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <a href="{{ path('app_trip_show', {id: t.id}) }}"><strong>{{ t.title }}</strong></a><br>
+                    <small class="text-muted">{{ t.departureTime|date('d/m/Y H:i') }} · {{ t.totalDistanceKm }} km</small>
+                </div>
+                <span class="badge {{ t.status == 'COMPLETED' ? 'badge-info' : (t.status == 'PUBLISHED' ? 'badge-success' : 'badge-danger') }}">{{ t.status }}</span>
+            </div>
+        {% else %}
+            <p class="text-muted">Aucun trajet publié.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

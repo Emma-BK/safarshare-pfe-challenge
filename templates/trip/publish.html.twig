@@ -1,0 +1,248 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Publier un trajet — SafarShare{% endblock %}
+
+{% block body %}
+<h1>Publier un trajet régional</h1>
+<p class="text-muted">Ajoutez vos étapes intermédiaires, calculez la distance réelle via OSRM et profitez des suggestions de prix &amp; demande IA.</p>
+
+{% if vehicles is empty %}
+    <div class="card">
+        <h3>Aucun véhicule enregistré</h3>
+        <p class="text-muted">Vous devez d'abord ajouter un véhicule avant de publier un trajet.</p>
+        <a href="{{ path('app_vehicles_index') }}" class="btn btn-primary">Ajouter un véhicule</a>
+    </div>
+{% else %}
+    {% if errors is not empty %}
+        <div class="alert alert-danger">
+            <ul style="margin:0; padding-left:1.2rem;">
+                {% for err in errors %}<li>{{ err }}</li>{% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <div class="grid-2" style="align-items:start;">
+        <div class="card">
+            <form method="post" action="{{ path('app_trip_publish') }}" id="publish-form">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token('publish_trip') }}">
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="vehicle_id">Véhicule</label>
+                        <select name="vehicle_id" id="vehicle_id" required>
+                            {% for v in vehicles %}
+                                <option value="{{ v.id }}">{{ v.brand }} {{ v.model }} ({{ v.seatsCapacity }} places · {{ v.comfortLevel }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="total_seats">Places proposées</label>
+                        <input type="number" name="total_seats" id="total_seats" min="1" max="8" value="3" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="departure_time">Date et heure de départ</label>
+                    <input type="datetime-local" name="departure_time" id="departure_time" value="{{ '+2 days 08:00'|date('Y-m-d\\TH:i') }}" required>
+                </div>
+
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                    <label style="margin:0;">Itinéraire &amp; Étapes (ordre chronologique)</label>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="addStopRow()">+ Ajouter une étape</button>
+                </div>
+
+                <div id="stops-container" style="display:flex; flex-direction:column; gap:0.55rem; margin-bottom:1rem;">
+                    <div class="stop-row" style="display:grid; grid-template-columns: 1fr 140px 36px; gap:0.5rem; align-items:center;">
+                        <select name="stop_cities[]" class="stop-city-select" required>
+                            {% for c in cities %}
+                                <option value="{{ c.id }}" {{ c.name == 'Agadir' ? 'selected' : '' }}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="number" name="stop_prices[]" class="stop-price-input" value="0" min="0" readonly title="Départ = 0 MAD">
+                        <span></span>
+                    </div>
+                    <div class="stop-row" style="display:grid; grid-template-columns: 1fr 140px 36px; gap:0.5rem; align-items:center;">
+                        <select name="stop_cities[]" class="stop-city-select" required>
+                            {% for c in cities %}
+                                <option value="{{ c.id }}" {{ c.name == 'Essaouira' ? 'selected' : '' }}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="number" name="stop_prices[]" class="stop-price-input" value="75" min="5" step="5" placeholder="Prix cumulé MAD">
+                        <button type="button" class="btn btn-danger btn-sm" onclick="removeStopRow(this)" title="Supprimer">×</button>
+                    </div>
+                    <div class="stop-row" style="display:grid; grid-template-columns: 1fr 140px 36px; gap:0.5rem; align-items:center;">
+                        <select name="stop_cities[]" class="stop-city-select" required>
+                            {% for c in cities %}
+                                <option value="{{ c.id }}" {{ c.name == 'Marrakech' ? 'selected' : '' }}>{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="number" name="stop_prices[]" class="stop-price-input" value="150" min="5" step="5" placeholder="Prix cumulé MAD">
+                        <button type="button" class="btn btn-danger btn-sm" onclick="removeStopRow(this)" title="Supprimer">×</button>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:1rem;">
+                    <button type="button" class="btn btn-deep" style="width:100%;" onclick="previewRouteAndPrice()">
+                        Calculer itinéraire OSRM &amp; Prix suggéré IA
+                    </button>
+                </div>
+
+                <div class="form-group">
+                    <label for="notes">Informations complémentaires</label>
+                    <textarea name="notes" id="notes" rows="2" placeholder="Point de rendez-vous, pauses prévues..."></textarea>
+                </div>
+
+                <div style="display:flex; gap:1.5rem; margin-bottom:1rem;">
+                    <label style="display:flex; align-items:center; gap:0.4rem; font-weight:500;">
+                        <input type="checkbox" name="luggage_allowed" value="1" checked style="width:auto;"> Bagages acceptés
+                    </label>
+                    <label style="display:flex; align-items:center; gap:0.4rem; font-weight:500;">
+                        <input type="checkbox" name="smoking_allowed" value="1" style="width:auto;"> Trajet fumeur
+                    </label>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width:100%;">Publier le trajet</button>
+            </form>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:1rem;">
+            <div class="card">
+                <h3>Aperçu cartographique &amp; IA</h3>
+                <div id="publish-map" class="map-box" style="height:310px;"></div>
+                <div id="route-preview-box" class="alert alert-info" style="margin-top:1rem; margin-bottom:0;">
+                    Cliquez sur <strong>« Calculer itinéraire OSRM &amp; Prix suggéré IA »</strong> pour tracer l'itinéraire routier et obtenir les tarifs conseillés par étape.
+                </div>
+            </div>
+
+            <div class="card">
+                <h4>Ajouter une ville marocaine via Nominatim (OpenStreetMap)</h4>
+                <div style="display:flex; gap:0.5rem;">
+                    <input type="text" id="nominatim-city-input" placeholder="Ex: Ouarzazate, Chefchaouen, Safi...">
+                    <button type="button" class="btn btn-primary btn-sm" onclick="geocodeAndAddCity()">Géocoder</button>
+                </div>
+                <div id="nominatim-result" class="text-muted" style="font-size:0.84rem; margin-top:0.5rem;"></div>
+            </div>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block javascripts %}
+<script>
+let pubMap, routeLayer, markersLayer;
+const cityOptionsHtml = `{% for c in cities %}<option value="{{ c.id }}">{{ c.name|e('js') }}</option>{% endfor %}`;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const mapEl = document.getElementById('publish-map');
+    if (!mapEl) return;
+    pubMap = L.map('publish-map').setView([31.6295, -7.9811], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(pubMap);
+    markersLayer = L.layerGroup().addTo(pubMap);
+    previewRouteAndPrice();
+});
+
+function addStopRow() {
+    const container = document.getElementById('stops-container');
+    const row = document.createElement('div');
+    row.className = 'stop-row';
+    row.style = 'display:grid; grid-template-columns: 1fr 140px 36px; gap:0.5rem; align-items:center;';
+    row.innerHTML = `
+        <select name="stop_cities[]" class="stop-city-select" required>${cityOptionsHtml}</select>
+        <input type="number" name="stop_prices[]" class="stop-price-input" value="100" min="5" step="5" placeholder="Prix cumulé MAD">
+        <button type="button" class="btn btn-danger btn-sm" onclick="removeStopRow(this)">×</button>
+    `;
+    container.appendChild(row);
+}
+
+function removeStopRow(btn) {
+    const rows = document.querySelectorAll('#stops-container .stop-row');
+    if (rows.length <= 2) {
+        alert('Un trajet doit contenir au moins une ville de départ et une ville d’arrivée.');
+        return;
+    }
+    btn.closest('.stop-row').remove();
+}
+
+async function previewRouteAndPrice() {
+    const selects = document.querySelectorAll('.stop-city-select');
+    const priceInputs = document.querySelectorAll('.stop-price-input');
+    const cityIds = Array.from(selects).map(s => parseInt(s.value, 10));
+    const box = document.getElementById('route-preview-box');
+
+    try {
+        const res = await fetch('{{ path('api_route_preview') }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                city_ids: cityIds,
+                departure_at: document.getElementById('departure_time').value,
+                seats: parseInt(document.getElementById('total_seats').value || '3', 10),
+                vehicle_id: parseInt(document.getElementById('vehicle_id').value || '0', 10)
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            box.className = 'alert alert-danger';
+            box.textContent = data.error || 'Erreur lors du calcul.';
+            return;
+        }
+
+        // Mettre à jour les prix cumulés suggérés
+        data.stops.forEach((st, idx) => {
+            if (priceInputs[idx]) {
+                priceInputs[idx].value = st.suggested_price_from_start;
+            }
+        });
+
+        // Dessiner sur Leaflet
+        markersLayer.clearLayers();
+        if (routeLayer) pubMap.removeLayer(routeLayer);
+        const pts = data.route.geometry.length >= 2 ? data.route.geometry : data.stops.map(s => [s.lat, s.lon]);
+        routeLayer = L.polyline(pts, { color: '#16A085', weight: 5 }).addTo(pubMap);
+        pubMap.fitBounds(routeLayer.getBounds(), { padding: [25, 25] });
+
+        data.stops.forEach((s, i) => {
+            L.marker([s.lat, s.lon]).addTo(markersLayer)
+                .bindPopup(`<strong>${i + 1}. ${s.city_name}</strong><br>${s.distance_from_start_km} km · ${s.suggested_price_from_start} MAD`);
+        });
+
+        box.className = 'alert alert-success';
+        box.innerHTML = `
+            <strong>Distance (${data.route.source.toUpperCase()}) :</strong> ${data.route.total_distance_km} km · ~${data.route.total_duration_minutes} min<br>
+            <strong>Prix suggéré IA :</strong> ${data.pricing.suggested_total} MAD (fourchette ${data.pricing.min_total}–${data.pricing.max_total} MAD)<br>
+            <strong>Demande prédite :</strong> ${data.demand.predicted_bookings} réservations (${data.demand.demand_level})
+        `;
+    } catch (e) {
+        box.className = 'alert alert-danger';
+        box.textContent = 'Impossible de joindre le serveur de calcul.';
+    }
+}
+
+async function geocodeAndAddCity() {
+    const input = document.getElementById('nominatim-city-input');
+    const out = document.getElementById('nominatim-result');
+    const q = input.value.trim();
+    if (q.length < 2) return;
+    out.textContent = 'Interrogation de Nominatim OpenStreetMap...';
+
+    const res = await fetch(`{{ path('api_city_geocode') }}?q=${encodeURIComponent(q)}&save=1`);
+    const data = await res.json();
+    if (!res.ok) {
+        out.textContent = data.error || 'Ville introuvable.';
+        return;
+    }
+
+    out.textContent = `Trouvée : ${data.display_name} (${data.latitude.toFixed(4)}, ${data.longitude.toFixed(4)})`;
+    if (data.id) {
+        document.querySelectorAll('.stop-city-select').forEach(sel => {
+            if (!Array.from(sel.options).some(o => parseInt(o.value, 10) === data.id)) {
+                const opt = new Option(data.name, data.id);
+                sel.add(opt);
+            }
+        });
+    }
+}
+</script>
+{% endblock %}

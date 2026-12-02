@@ -1,0 +1,63 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Espace conducteur — SafarShare{% endblock %}
+
+{% block body %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1.25rem;">
+    <div>
+        <h1 style="margin-bottom:0.2rem;">Espace conducteur</h1>
+        <p class="text-muted" style="margin:0;">Suivez vos trajets publiés, vos passagers et vos revenus simulés.</p>
+    </div>
+    <div style="display:flex; gap:0.6rem;">
+        <a href="{{ path('app_vehicles_index') }}" class="btn btn-outline">Gérer mes véhicules ({{ vehicles|length }})</a>
+        <a href="{{ path('app_trip_publish') }}" class="btn btn-primary">+ Publier un trajet</a>
+    </div>
+</div>
+
+<div class="grid-3" style="margin-bottom:1.5rem;">
+    <div class="kpi-card deep">
+        <div class="kpi-value">{{ trips|length }}</div>
+        <div class="kpi-label">Trajets publiés / effectués</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-value">{{ totalPassengers }}</div>
+        <div class="kpi-label">Places réservées au total</div>
+    </div>
+    <div class="kpi-card gold">
+        <div class="kpi-value">{{ totalEarnings|number_format(0) }} MAD</div>
+        <div class="kpi-label">Revenus simulés cumulés</div>
+    </div>
+</div>
+
+<div style="display:flex; flex-direction:column; gap:1rem;">
+    {% for trip in trips %}
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+                <div>
+                    <h3 style="margin-bottom:0.2rem;">
+                        <a href="{{ path('app_trip_show', {id: trip.id}) }}">{{ trip.title }}</a>
+                    </h3>
+                    <span class="text-muted" style="font-size:0.88rem;">
+                        {{ trip.departureTime|date('d/m/Y à H:i') }} · {{ trip.vehicle.brand }} {{ trip.vehicle.model }} · {{ trip.totalSeats }} places · {{ trip.totalDistanceKm }} km
+                    </span>
+                </div>
+                <div style="display:flex; align-items:center; gap:0.5rem;">
+                    {% if trip.status == 'PUBLISHED' %}
+                        <span class="badge badge-success">Publié</span>
+                    {% elseif trip.status == 'COMPLETED' %}
+                        <span class="badge badge-info">Effectué</span>
+                    {% else %}
+                        <span class="badge badge-danger">Annulé</span>
+                    {% endif %}
+                    <a href="{{ path('app_trip_show', {id: trip.id}) }}" class="btn btn-outline btn-sm">Gérer</a>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="card">
+            <p class="text-muted">Vous n'avez encore publié aucun trajet.</p>
+            <a href="{{ path('app_trip_publish') }}" class="btn btn-primary">Publier mon premier trajet</a>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

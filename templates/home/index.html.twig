@@ -1,0 +1,125 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}SafarShare — Covoiturage Régional Intelligent au Maroc{% endblock %}
+
+{% block body %}
+<section class="hero">
+    <h1>Voyagez entre les villes du Maroc, étape par étape</h1>
+    <p>
+        Réservez uniquement la portion de trajet dont vous avez besoin (Agadir → Essaouira → Marrakech → Casablanca…),
+        avec calcul d'itinéraire réel OSRM, paiement simulé et prédiction intelligente de la demande et des prix.
+    </p>
+
+    <form action="{{ path('app_trip_search') }}" method="get" class="search-bar">
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="origin">Ville de départ</label>
+            <select name="origin" id="origin">
+                <option value="">Toutes les villes</option>
+                {% for city in cities %}
+                    <option value="{{ city.id }}">{{ city.name }} ({{ city.region }})</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="destination">Destination</label>
+            <select name="destination" id="destination">
+                <option value="">Toutes les destinations</option>
+                {% for city in cities %}
+                    <option value="{{ city.id }}">{{ city.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="date">Date</label>
+            <input type="date" name="date" id="date">
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="seats">Places</label>
+            <select name="seats" id="seats">
+                <option value="1">1 place</option>
+                <option value="2">2 places</option>
+                <option value="3">3 places</option>
+                <option value="4">4 places</option>
+            </select>
+        </div>
+
+        <div>
+            <button type="submit" class="btn btn-reserve" style="width:100%;">Rechercher un trajet</button>
+        </div>
+    </form>
+</section>
+
+<div class="grid-4" style="margin-bottom: 1.75rem;">
+    <div class="kpi-card deep">
+        <div class="kpi-value">{{ kpis.total_trips }}</div>
+        <div class="kpi-label">Trajets sur la plateforme</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-value">{{ kpis.active_reservations }}</div>
+        <div class="kpi-label">Réservations confirmées</div>
+    </div>
+    <div class="kpi-card gold">
+        <div class="kpi-value">{{ kpis.avg_fill_rate }} %</div>
+        <div class="kpi-label">Taux de remplissage moyen</div>
+    </div>
+    <div class="kpi-card info">
+        <div class="kpi-value">{{ kpis.avg_price_per_km }} MAD</div>
+        <div class="kpi-label">Tarif moyen par kilomètre</div>
+    </div>
+</div>
+
+<div class="card-header">
+    <h2>Prochains trajets régionaux disponibles</h2>
+    <a href="{{ path('app_trip_search') }}" class="btn btn-outline btn-sm">Voir tous les trajets →</a>
+</div>
+
+<div class="grid-2">
+    {% for trip in upcomingTrips %}
+        {% set origin = trip.originStop %}
+        {% set dest = trip.destinationStop %}
+        {% set fullAvail = (origin and dest) ? trip.availableSeatsBetween(origin, dest) : trip.totalSeats %}
+        <div class="card">
+            <div class="card-header" style="margin-bottom:0.5rem;">
+                <div>
+                    <h3 style="margin-bottom:0.2rem;">{{ trip.title }}</h3>
+                    <span class="text-muted" style="font-size:0.86rem;">
+                        Départ le {{ trip.departureTime|date('d/m/Y à H:i') }} · {{ trip.totalDistanceKm }} km ({{ trip.formattedDuration }})
+                    </span>
+                </div>
+                <span class="badge badge-gold" style="font-size:0.95rem;">{{ trip.fullPrice|number_format(0) }} MAD</span>
+            </div>
+
+            <div class="stops-timeline">
+                {% for stop in trip.orderedStops %}
+                    <span class="stop-pill">
+                        {{ stop.city.name }} <small class="text-muted">{{ stop.departureAt|date('H:i') }}</small>
+                    </span>
+                    {% if not loop.last %}<span class="stop-arrow">→</span>{% endif %}
+                {% endfor %}
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:1rem; flex-wrap:wrap; gap:0.5rem;">
+                <div style="font-size:0.88rem;">
+                    <strong>{{ trip.driver.fullName }}</strong>
+                    {% if trip.driver.driverVerified %}
+                        <span class="badge badge-success">Vérifié</span>
+                    {% endif %}
+                    {% if trip.driver.reviewsCount > 0 %}
+                        · ★ {{ trip.driver.averageRating }}/5 ({{ trip.driver.reviewsCount }})
+                    {% endif %}
+                    <br>
+                    <span class="text-muted">{{ trip.vehicle.brand }} {{ trip.vehicle.model }} · {{ fullAvail }}/{{ trip.totalSeats }} place(s) sur trajet complet</span>
+                </div>
+                <a href="{{ path('app_trip_show', {id: trip.id}) }}" class="btn btn-reserve btn-sm">Voir portions &amp; réserver</a>
+            </div>
+        </div>
+    {% else %}
+        <div class="card">
+            <p class="text-muted">Aucun trajet à venir pour le moment. Soyez le premier à en publier un !</p>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{% block title %}SafarShare — Covoiturage Régional Maroc{% endblock %}</title>
+        <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+        {% block stylesheets %}{% endblock %}
+    </head>
+    <body>
+        <nav class="navbar">
+            <div class="navbar-inner">
+                <a href="{{ path('app_home') }}" class="brand">
+                    <span class="brand-badge">S</span>
+                    <span>SafarShare</span>
+                </a>
+
+                <div class="nav-links">
+                    <a href="{{ path('app_trip_search') }}" class="nav-link">Rechercher</a>
+                    <a href="{{ path('app_analytics') }}" class="nav-link">Analytics &amp; IA</a>
+                    {% if app.user %}
+                        <a href="{{ path('app_trip_publish') }}" class="nav-link nav-link-cta">+ Publier un trajet</a>
+                        <a href="{{ path('app_reservations_my') }}" class="nav-link">Mes réservations</a>
+                        <a href="{{ path('app_driver_dashboard') }}" class="nav-link">Espace conducteur</a>
+                        <a href="{{ path('app_vehicles_index') }}" class="nav-link">Véhicules</a>
+                        {% if is_granted('ROLE_ADMIN') %}
+                            <a href="{{ path('admin') }}" class="nav-link" style="background: rgba(244,185,66,0.22); color: #F4B942;">Back-Office</a>
+                        {% endif %}
+                        <a href="{{ path('app_user_profile', {id: app.user.id}) }}" class="nav-link">{{ app.user.fullName }}</a>
+                        <a href="{{ path('app_logout') }}" class="nav-link">Déconnexion</a>
+                    {% else %}
+                        <a href="{{ path('app_login') }}" class="nav-link">Connexion</a>
+                        <a href="{{ path('app_register') }}" class="nav-link nav-link-cta">Inscription</a>
+                    {% endif %}
+                </div>
+            </div>
+        </nav>
+
+        <main class="container">
+            {% for label, messages in app.flashes %}
+                {% for message in messages %}
+                    <div class="alert alert-{{ label == 'error' ? 'danger' : label }}">{{ message }}</div>
+                {% endfor %}
+            {% endfor %}
+
+            {% block body %}{% endblock %}
+        </main>
+
+        <footer class="footer">
+            <div class="footer-inner">
+                <div><strong>SafarShare</strong> — Plateforme de covoiturage régional inter-villes au Maroc (Symfony 7.4 · MySQL 8 · Nominatim/OSRM · ML FastAPI)</div>
+                <div>PFE Challenge EMC — Sujet 3</div>
+            </div>
+        </footer>
+
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+        {% block javascripts %}{% endblock %}
+    </body>
+</html>

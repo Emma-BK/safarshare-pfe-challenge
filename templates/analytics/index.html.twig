@@ -1,0 +1,192 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Dashboard Analytics &amp; IA — SafarShare{% endblock %}
+
+{% block body %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1.25rem;">
+    <div>
+        <h1 style="margin-bottom:0.2rem;">Dashboard Data Analytics &amp; Intelligence Artificielle</h1>
+        <p class="text-muted" style="margin:0;">Indicateurs en temps réel depuis MySQL, exports Power BI et simulateur ML (Random Forest / XGBoost).</p>
+    </div>
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        <a href="{{ path('app_analytics_export_trips') }}" class="btn btn-outline btn-sm">Export CSV Trajets (Power BI)</a>
+        <a href="{{ path('app_analytics_export_reservations') }}" class="btn btn-outline btn-sm">Export CSV Réservations (Power BI)</a>
+    </div>
+</div>
+
+{# 7 KPIs demandés #}
+<div class="grid-4" style="margin-bottom:1.5rem;">
+    <div class="kpi-card deep">
+        <div class="kpi-value">{{ metrics.kpis.total_trips }}</div>
+        <div class="kpi-label">Nombre total de trajets</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-value">{{ metrics.kpis.total_reservations }}</div>
+        <div class="kpi-label">Nombre de réservations</div>
+    </div>
+    <div class="kpi-card gold">
+        <div class="kpi-value">{{ metrics.kpis.avg_fill_rate }} %</div>
+        <div class="kpi-label">Taux de remplissage moyen</div>
+    </div>
+    <div class="kpi-card info">
+        <div class="kpi-value">{{ metrics.kpis.net_revenue|number_format(0) }} MAD</div>
+        <div class="kpi-label">Revenus simulés nets</div>
+    </div>
+</div>
+
+<div class="grid-3" style="margin-bottom:1.5rem;">
+    <div class="kpi-card">
+        <div class="kpi-value">{{ metrics.kpis.avg_price_per_km }} MAD/km</div>
+        <div class="kpi-label">Prix moyen par kilomètre</div>
+    </div>
+    <div class="kpi-card danger">
+        <div class="kpi-value">{{ metrics.kpis.cancellation_rate }} %</div>
+        <div class="kpi-label">Taux d'annulation</div>
+    </div>
+    <div class="kpi-card deep">
+        <div class="kpi-value">{{ metrics.kpis.seats_booked_total }}</div>
+        <div class="kpi-label">Places vendues (actives/effectuées)</div>
+    </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:1.5rem;">
+    <div class="card">
+        <h3>Villes les plus demandées (sièges)</h3>
+        <canvas id="citiesChart" height="200"></canvas>
+    </div>
+    <div class="card">
+        <h3>Répartition des statuts de trajets</h3>
+        <canvas id="statusChart" height="200"></canvas>
+    </div>
+</div>
+
+<div class="grid-2" style="align-items:start;">
+    <div class="card">
+        <h3>Simulateur ML : Prédiction Demande &amp; Prix Optimal</h3>
+        <form method="post" action="{{ path('app_analytics') }}">
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="origin_id">Départ</label>
+                    <select name="origin_id" id="origin_id" required>
+                        {% for c in cities %}
+                            <option value="{{ c.id }}" {{ simOriginId == c.id or (simOriginId == 0 and c.name == 'Agadir') ? 'selected' : '' }}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="dest_id">Arrivée</label>
+                    <select name="dest_id" id="dest_id" required>
+                        {% for c in cities %}
+                            <option value="{{ c.id }}" {{ simDestId == c.id or (simDestId == 0 and c.name == 'Marrakech') ? 'selected' : '' }}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="departure_date">Date et heure souhaitées</label>
+                <input type="datetime-local" name="departure_date" id="departure_date" value="{{ simDateStr|slice(0, 16) }}" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Exécuter les modèles ML</button>
+        </form>
+
+        {% if simulationResult %}
+            <div class="alert alert-success" style="margin-top:1rem; margin-bottom:0;">
+                <strong>{{ simulationResult.origin }} → {{ simulationResult.destination }}</strong> ({{ simulationResult.distance_km }} km, {{ simulationResult.date }})<br>
+                • <strong>Demande prédite :</strong> {{ simulationResult.demand.predicted_bookings }} réservations (niveau {{ simulationResult.demand.demand_level }})<br>
+                • <strong>Prix conseillé ML :</strong> {{ simulationResult.price.suggested_price_mad }} MAD ({{ simulationResult.price.price_per_km }} MAD/km · fourchette {{ simulationResult.price.range_min }}–{{ simulationResult.price.range_max }} MAD)<br>
+                <small class="text-muted">Source : {{ simulationResult.demand.source }}</small>
+            </div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h3>Transparence scientifique des modèles IA</h3>
+        {% if modelInfo %}
+            <p style="font-size:0.9rem;">
+                <span class="badge badge-success">Microservice ML actif</span>
+                · Modèles entraînés sur <strong>{{ modelInfo.dataset_rows }} observations synthétiques réalistes</strong>
+                (amorçage à froid — clairement signalé comme synthétique avant collecte de volume réel en production).
+            </p>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Modèle</th>
+                        <th>Algorithme</th>
+                        <th>Score (R²)</th>
+                        <th>MAE</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Prédiction demande</td>
+                        <td>{{ modelInfo.demand_model.algorithm }}</td>
+                        <td><strong>{{ modelInfo.demand_model.r2 }}</strong></td>
+                        <td>{{ modelInfo.demand_model.mae }} rés.</td>
+                    </tr>
+                    <tr>
+                        <td>Optimisation prix</td>
+                        <td>{{ modelInfo.price_model.algorithm }}</td>
+                        <td><strong>{{ modelInfo.price_model.r2 }}</strong></td>
+                        <td>{{ modelInfo.price_model.mae }} MAD</td>
+                    </tr>
+                </tbody>
+            </table>
+        {% else %}
+            <div class="alert alert-info" style="margin-bottom:0;">
+                Le microservice Python FastAPI n'est pas joignable pour l'instant (le mode repli local Symfony est actif). Lancez la stack avec <code>docker compose up --build</code> pour activer les modèles Scikit-learn / XGBoost.
+            </div>
+        {% endif %}
+
+        <h4 style="margin-top:1rem;">Top corridors demandés</h4>
+        <table class="data-table">
+            <thead>
+                <tr><th>Corridor</th><th>Rés.</th><th>Sièges</th><th>Revenus</th></tr>
+            </thead>
+            <tbody>
+                {% for cor in metrics.top_corridors %}
+                    <tr>
+                        <td><strong>{{ cor.corridor }}</strong></td>
+                        <td>{{ cor.bookings }}</td>
+                        <td>{{ cor.seats }}</td>
+                        <td>{{ cor.revenue|number_format(0) }} MAD</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const topCities = {{ metrics.top_cities|json_encode|raw }};
+    new Chart(document.getElementById('citiesChart'), {
+        type: 'bar',
+        data: {
+            labels: Object.keys(topCities),
+            datasets: [{
+                label: 'Sièges demandés',
+                data: Object.values(topCities),
+                backgroundColor: '#16A085',
+                borderRadius: 6
+            }]
+        },
+        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    });
+
+    const statusBreakdown = {{ metrics.trip_status_breakdown|json_encode|raw }};
+    new Chart(document.getElementById('statusChart'), {
+        type: 'doughnut',
+        data: {
+            labels: Object.keys(statusBreakdown),
+            datasets: [{
+                data: Object.values(statusBreakdown),
+                backgroundColor: ['#16A085', '#3985C9', '#E05252']
+            }]
+        }
+    });
+});
+</script>
+{% endblock %}

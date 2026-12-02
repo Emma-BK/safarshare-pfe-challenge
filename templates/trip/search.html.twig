@@ -1,0 +1,116 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Rechercher un trajet — SafarShare{% endblock %}
+
+{% block body %}
+<div class="card" style="margin-bottom: 1.5rem;">
+    <h2>Rechercher un trajet régional</h2>
+    <form action="{{ path('app_trip_search') }}" method="get" class="search-bar" style="padding:0; background:transparent;">
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="origin">Départ</label>
+            <select name="origin" id="origin">
+                <option value="">Toutes les villes</option>
+                {% for city in cities %}
+                    <option value="{{ city.id }}" {{ originCity and originCity.id == city.id ? 'selected' : '' }}>{{ city.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="destination">Arrivée</label>
+            <select name="destination" id="destination">
+                <option value="">Toutes les destinations</option>
+                {% for city in cities %}
+                    <option value="{{ city.id }}" {{ destCity and destCity.id == city.id ? 'selected' : '' }}>{{ city.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="date">Date</label>
+            <input type="date" name="date" id="date" value="{{ dateStr }}">
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="seats">Places</label>
+            <select name="seats" id="seats">
+                {% for s in 1..4 %}
+                    <option value="{{ s }}" {{ seats == s ? 'selected' : '' }}>{{ s }} place(s)</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0;">
+            <label for="sort">Trier par</label>
+            <select name="sort" id="sort">
+                <option value="recommended" {{ sort == 'recommended' ? 'selected' : '' }}>Recommandation IA</option>
+                <option value="price" {{ sort == 'price' ? 'selected' : '' }}>Prix croissant</option>
+                <option value="departure" {{ sort == 'departure' ? 'selected' : '' }}>Départ le plus tôt</option>
+            </select>
+        </div>
+
+        <div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">Filtrer</button>
+        </div>
+    </form>
+</div>
+
+{% if demandForecast %}
+    <div class="alert alert-info" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+        <div>
+            <strong>Prédiction IA de la demande ({{ originCity.name }} → {{ destCity.name }}) :</strong>
+            environ <strong>{{ demandForecast.predicted_bookings }} réservations attendues</strong> — niveau <strong>{{ demandForecast.demand_level }}</strong>.
+        </div>
+        <span class="badge badge-info">{{ demandForecast.source == 'ml_service' ? 'Modèle ML XGBoost/RF' : 'Heuristique locale' }}</span>
+    </div>
+{% endif %}
+
+<p class="text-muted" style="margin-bottom:1rem;"><strong>{{ results|length }}</strong> trajet(s) correspondant(s) trouvé(s).</p>
+
+<div style="display:flex; flex-direction:column; gap:1rem;">
+    {% for item in results %}
+        {% set trip = item.trip %}
+        {% set boarding = item.boardingStop %}
+        {% set alighting = item.alightingStop %}
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
+                <div style="flex:1; min-width:260px;">
+                    <div style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.4rem;">
+                        <h3 style="margin:0;">{{ boarding.city.name }} → {{ alighting.city.name }}</h3>
+                        <span class="badge badge-deep">Score IA : {{ item.recommendationScore }}/100</span>
+                        {% for reason in item.recommendationReasons %}
+                            <span class="badge badge-success">{{ reason }}</span>
+                        {% endfor %}
+                    </div>
+
+                    <div class="text-muted" style="font-size:0.9rem; margin-bottom:0.5rem;">
+                        Trajet complet : <strong>{{ trip.title }}</strong> · Départ à votre étape le <strong>{{ boarding.departureAt|date('d/m/Y à H:i') }}</strong>
+                        (arrivée estimée {{ alighting.departureAt|date('H:i') }})
+                    </div>
+
+                    <div style="font-size:0.88rem;">
+                        Conducteur : <a href="{{ path('app_user_profile', {id: trip.driver.id}) }}"><strong>{{ trip.driver.fullName }}</strong></a>
+                        {% if trip.driver.reviewsCount > 0 %}· ★ {{ trip.driver.averageRating }}/5{% endif %}
+                        · Véhicule : {{ trip.vehicle.brand }} {{ trip.vehicle.model }} ({{ trip.vehicle.comfortLevel }})
+                        · <strong style="color:var(--success-green);">{{ item.availableSeats }} place(s) disponible(s)</strong> sur cette portion
+                    </div>
+                </div>
+
+                <div style="text-align:right; min-width:170px;">
+                    <div style="font-size:1.55rem; font-weight:800; color:var(--deep-green);">
+                        {{ item.segmentPrice|number_format(0) }} MAD
+                    </div>
+                    <div class="text-muted" style="font-size:0.8rem; margin-bottom:0.65rem;">par place sur cette portion</div>
+                    <a href="{{ path('app_trip_show', {id: trip.id, boarding: boarding.id, alighting: alighting.id}) }}" class="btn btn-reserve">
+                        Réserver cette portion
+                    </a>
+                </div>
+            </div>
+        </div>
+    {% else %}
+        <div class="card">
+            <p class="text-muted" style="margin:0;">Aucun trajet disponible avec ces critères. Essayez une autre date ou publiez ce trajet !</p>
+        </div>
+    {% endfor %}
+</div>
+{% endblock %}

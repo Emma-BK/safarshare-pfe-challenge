@@ -1,0 +1,102 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mes véhicules — SafarShare{% endblock %}
+
+{% block body %}
+<h1>Mes véhicules</h1>
+<p class="text-muted">Enregistrez vos véhicules pour publier des trajets régionaux.</p>
+
+<div class="grid-2" style="align-items:start;">
+    <div class="card">
+        <h3>Ajouter un véhicule</h3>
+        {% if errors is not empty %}
+            <div class="alert alert-danger">
+                <ul style="margin:0; padding-left:1.2rem;">
+                    {% for err in errors %}<li>{{ err }}</li>{% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <form method="post" action="{{ path('app_vehicles_index') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token('add_vehicle') }}">
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="brand">Marque</label>
+                    <input type="text" id="brand" name="brand" placeholder="Ex: Dacia" required>
+                </div>
+                <div class="form-group">
+                    <label for="model">Modèle</label>
+                    <input type="text" id="model" name="model" placeholder="Ex: Sandero" required>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="year">Année</label>
+                    <input type="number" id="year" name="year" value="2023" min="1995" max="2030" required>
+                </div>
+                <div class="form-group">
+                    <label for="color">Couleur</label>
+                    <input type="text" id="color" name="color" placeholder="Ex: Blanc" required>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="plate_number">Immatriculation</label>
+                    <input type="text" id="plate_number" name="plate_number" placeholder="Ex: 45678-B-33" required>
+                </div>
+                <div class="form-group">
+                    <label for="seats_capacity">Places passagers</label>
+                    <input type="number" id="seats_capacity" name="seats_capacity" value="3" min="1" max="8" required>
+                </div>
+            </div>
+
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="fuel_type">Carburant</label>
+                    <select id="fuel_type" name="fuel_type">
+                        {% for f in fuelTypes %}
+                            <option value="{{ f }}">{{ f|capitalize }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="comfort_level">Confort</label>
+                    <select id="comfort_level" name="comfort_level">
+                        {% for c in comfortLevels %}
+                            <option value="{{ c }}">{{ c|capitalize }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer le véhicule</button>
+        </form>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:1rem;">
+        {% for v in vehicles %}
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <h3 style="margin-bottom:0.2rem;">{{ v.brand }} {{ v.model }} ({{ v.year }})</h3>
+                        <div class="text-muted" style="font-size:0.88rem;">
+                            Plaque : <strong>{{ v.plateNumber }}</strong> · {{ v.color }} · {{ v.seatsCapacity }} places · {{ v.fuelType|capitalize }} · Confort {{ v.comfortLevel }}
+                        </div>
+                    </div>
+                    <form method="post" action="{{ path('app_vehicle_delete', {id: v.id}) }}" onsubmit="return confirm('Supprimer ce véhicule ?');">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('delete_vehicle_' ~ v.id) }}">
+                        <button type="submit" class="btn btn-danger btn-sm">Supprimer</button>
+                    </form>
+                </div>
+            </div>
+        {% else %}
+            <div class="card">
+                <p class="text-muted" style="margin:0;">Aucun véhicule enregistré pour l'instant.</p>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

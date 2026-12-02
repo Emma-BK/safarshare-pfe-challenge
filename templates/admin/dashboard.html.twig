@@ -1,0 +1,21 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+
+{% block page_title %}Tableau de bord Back-Office — SafarShare{% endblock %}
+
+{% block main %}
+<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px;">
+    <div style="background:#FFFFFF; border:1px solid #e2e8f0; border-left:4px solid #123B35; border-radius:10px; padding:18px;">
+        <h3 style="margin:0 0 6px; color:#123B35; font-size:1.05rem;">Gestion du Réseau</h3>
+        <p style="margin:0; color:#718096; font-size:0.9rem;">Administrez les villes géocodées, les trajets et leurs étapes intermédiaires depuis le menu latéral.</p>
+    </div>
+    <div style="background:#FFFFFF; border:1px solid #e2e8f0; border-left:4px solid #16A085; border-radius:10px; padding:18px;">
+        <h3 style="margin:0 0 6px; color:#253746; font-size:1.05rem;">Règles Métier &amp; Contrôle</h3>
+        <p style="margin:0; color:#718096; font-size:0.9rem;">Suivez les réservations par tronçon, les remboursements simulés et les avis post-trajet.</p>
+    </div>
+    <div style="background:#FFFFFF; border:1px solid #e2e8f0; border-left:4px solid #F4B942; border-radius:10px; padding:18px;">
+        <h3 style="margin:0 0 6px; color:#253746; font-size:1.05rem;">Analytics &amp; Intelligence Artificielle</h3>
+        <p style="margin:0 0 10px; color:#718096; font-size:0.9rem;">Consultez les KPIs de remplissage, revenus et prédictions ML.</p>
+        <a href="{{ path('app_analytics') }}" style="display:inline-block; background:#16A085; color:#fff; padding:6px 14px; border-radius:6px; text-decoration:none; font-weight:600; font-size:0.85rem;">Ouvrir Analytics</a>
+    </div>
+</div>
+{% endblock %}

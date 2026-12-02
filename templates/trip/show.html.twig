@@ -1,0 +1,285 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ trip.title }} — SafarShare{% endblock %}
+
+{% block body %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1.25rem;">
+    <div>
+        <h1 style="margin-bottom:0.2rem;">{{ trip.title }}</h1>
+        <div class="text-muted">
+            Départ le <strong>{{ trip.departureTime|date('d/m/Y à H:i') }}</strong>
+            · {{ trip.totalDistanceKm }} km · {{ trip.formattedDuration }}
+            ·
+            {% if trip.status == 'PUBLISHED' %}
+                <span class="badge badge-success">Publié</span>
+            {% elseif trip.status == 'COMPLETED' %}
+                <span class="badge badge-info">Effectué</span>
+            {% else %}
+                <span class="badge badge-danger">Annulé</span>
+            {% endif %}
+        </div>
+    </div>
+    <a href="{{ path('app_trip_search') }}" class="btn btn-outline btn-sm">← Retour à la recherche</a>
+</div>
+
+<div class="grid-2" style="align-items:start;">
+    <div style="display:flex; flex-direction:column; gap:1.25rem;">
+        <div class="card">
+            <h3>Carte de l'itinéraire (OSRM / OpenStreetMap)</h3>
+            <div id="trip-map" class="map-box"></div>
+        </div>
+
+        <div class="card">
+            <h3>Disponibilité &amp; tarifs par tronçon</h3>
+            <p class="text-muted" style="font-size:0.86rem; margin-top:-0.4rem;">
+                Une place libérée à une étape intermédiaire redevient automatiquement réservable pour la suite du trajet.
+            </p>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Tronçon</th>
+                        <th>Horaire</th>
+                        <th>Prix</th>
+                        <th>Places libres</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for seg in segmentsInfo %}
+                        <tr>
+                            <td><strong>{{ seg.from.city.name }}</strong> → <strong>{{ seg.to.city.name }}</strong></td>
+                            <td>{{ seg.from.departureAt|date('H:i') }} → {{ seg.to.departureAt|date('H:i') }}</td>
+                            <td>{{ seg.price|number_format(0) }} MAD</td>
+                            <td>
+                                {% if seg.available > 0 %}
+                                    <span class="badge badge-success">{{ seg.available }} / {{ trip.totalSeats }}</span>
+                                {% else %}
+                                    <span class="badge badge-danger">Complet</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <h3>Conducteur &amp; Véhicule</h3>
+            <p style="margin-bottom:0.5rem;">
+                <strong><a href="{{ path('app_user_profile', {id: trip.driver.id}) }}">{{ trip.driver.fullName }}</a></strong>
+                {% if trip.driver.driverVerified %}<span class="badge badge-success">Vérifié</span>{% endif %}
+                {% if trip.driver.reviewsCount > 0 %}
+                    · ★ {{ trip.driver.averageRating }}/5 ({{ trip.driver.reviewsCount }} avis)
+                {% endif %}
+                {% if trip.driver.lateCancellationsCount > 0 %}
+                    · <span class="badge badge-danger">{{ trip.driver.lateCancellationsCount }} annulation(s) tardive(s)</span>
+                {% endif %}
+            </p>
+            <p class="text-muted" style="margin-bottom:0.5rem;">
+                Véhicule : <strong>{{ trip.vehicle.brand }} {{ trip.vehicle.model }}</strong> ({{ trip.vehicle.year }}, {{ trip.vehicle.color }}) · {{ trip.vehicle.fuelType }} · Confort {{ trip.vehicle.comfortLevel }}
+            </p>
+            <p class="text-muted" style="margin-bottom:0;">
+                Bagages : {{ trip.luggageAllowed ? 'Acceptés' : 'Limités' }} · Tabac : {{ trip.smokingAllowed ? 'Autorisé' : 'Non-fumeur' }}
+            </p>
+            {% if trip.notes %}
+                <div class="alert alert-info" style="margin-top:0.75rem; margin-bottom:0;">{{ trip.notes }}</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:1.25rem;">
+        {% if demandForecast %}
+            <div class="alert alert-info" style="margin-bottom:0;">
+                <strong>Demande IA sur {{ trip.originStop.city.name }} → {{ trip.destinationStop.city.name }} :</strong>
+                ~{{ demandForecast.predicted_bookings }} réservations attendues (demande <strong>{{ demandForecast.demand_level }}</strong>).
+                Tarif total conseillé : <strong>{{ trip.suggestedPriceTotal|number_format(0) }} MAD</strong>.
+            </div>
+        {% endif %}
+
+        {% if app.user and app.user.id == trip.driver.id %}
+            <div class="card">
+                <h3>Gestion conducteur</h3>
+                {% if trip.hasActiveReservations %}
+                    <div class="alert alert-info">
+                        Des réservations confirmées existent sur ce trajet : les étapes et horaires sont verrouillés pour protéger vos passagers.
+                    </div>
+                {% endif %}
+
+                {% if trip.status == 'PUBLISHED' %}
+                    <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+                        <form method="post" action="{{ path('app_trip_complete', {id: trip.id}) }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('complete_trip_' ~ trip.id) }}">
+                            <button type="submit" class="btn btn-primary">Marquer comme effectué</button>
+                        </form>
+
+                        <form method="post" action="{{ path('app_trip_cancel', {id: trip.id}) }}" onsubmit="return confirm('Annuler ce trajet remboursera 100% des passagers confirmés. Continuer ?');">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token('cancel_trip_' ~ trip.id) }}">
+                            <input type="hidden" name="reason" value="Annulation par le conducteur">
+                            <button type="submit" class="btn btn-danger">Annuler le trajet (remb. 100%)</button>
+                        </form>
+                    </div>
+                {% endif %}
+
+                <h4 style="margin-top:1.25rem;">Passagers inscrits ({{ trip.reservations|length }})</h4>
+                {% for res in trip.reservations %}
+                    <div style="padding:0.65rem; border:1px solid var(--border-color); border-radius:8px; margin-bottom:0.5rem;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <div>
+                                <strong>{{ res.passenger.fullName }}</strong> ({{ res.seatsBooked }} place(s))<br>
+                                <small class="text-muted">{{ res.boardingStop.city.name }} → {{ res.alightingStop.city.name }} · {{ res.totalPrice|number_format(0) }} MAD</small>
+                            </div>
+                            <span class="badge {{ res.isCancelled ? 'badge-danger' : 'badge-success' }}">{{ res.status }}</span>
+                        </div>
+                        {% if trip.status == 'COMPLETED' and res.status == 'COMPLETED' and not res.hasReviewBy(app.user) %}
+                            <form method="post" action="{{ path('app_reservation_review', {id: res.id}) }}" style="margin-top:0.5rem; display:flex; gap:0.4rem; flex-wrap:wrap;">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token('review_res_' ~ res.id) }}">
+                                <select name="rating" style="width:95px;">
+                                    <option value="5">5 ★</option>
+                                    <option value="4">4 ★</option>
+                                    <option value="3">3 ★</option>
+                                    <option value="2">2 ★</option>
+                                    <option value="1">1 ★</option>
+                                </select>
+                                <input type="text" name="comment" placeholder="Noter ce passager..." style="flex:1; min-width:140px;">
+                                <button type="submit" class="btn btn-primary btn-sm">Noter</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <p class="text-muted">Aucune réservation pour l'instant.</p>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card">
+                <h3>Réserver une portion du trajet</h3>
+                {% if trip.status != 'PUBLISHED' %}
+                    <div class="alert alert-danger">Ce trajet n'est plus ouvert aux réservations ({{ trip.status }}).</div>
+                {% elseif not app.user %}
+                    <p class="text-muted">Connectez-vous pour réserver vos places avec paiement simulé instantané.</p>
+                    <a href="{{ path('app_login') }}" class="btn btn-reserve" style="width:100%;">Se connecter pour réserver</a>
+                {% else %}
+                    <form method="post" action="{{ path('app_trip_book', {id: trip.id}) }}" id="booking-form">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token('book_trip_' ~ trip.id) }}">
+
+                        <div class="form-group">
+                            <label for="boarding_stop_id">Étape de montée</label>
+                            <select name="boarding_stop_id" id="boarding_stop_id" onchange="updatePricePreview()">
+                                {% for stop in stops %}
+                                    {% if not loop.last %}
+                                        <option value="{{ stop.id }}" data-order="{{ stop.stopOrder }}" data-price="{{ stop.priceFromStart }}"
+                                            {{ app.request.query.getInt('boarding') == stop.id ? 'selected' : '' }}>
+                                            {{ stop.city.name }} ({{ stop.departureAt|date('H:i') }})
+                                        </option>
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="alighting_stop_id">Étape de descente</label>
+                            <select name="alighting_stop_id" id="alighting_stop_id" onchange="updatePricePreview()">
+                                {% for stop in stops %}
+                                    {% if not loop.first %}
+                                        <option value="{{ stop.id }}" data-order="{{ stop.stopOrder }}" data-price="{{ stop.priceFromStart }}"
+                                            {{ (app.request.query.getInt('alighting') == stop.id or (app.request.query.getInt('alighting') == 0 and loop.last)) ? 'selected' : '' }}>
+                                            {{ stop.city.name }} ({{ stop.departureAt|date('H:i') }})
+                                        </option>
+                                    {% endif %}
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="seats_booked">Nombre de places</label>
+                            <select name="seats_booked" id="seats_booked" onchange="updatePricePreview()">
+                                {% for s in 1..trip.totalSeats %}
+                                    <option value="{{ s }}">{{ s }} place(s)</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="payment_method">Paiement simulé</label>
+                            <select name="payment_method" id="payment_method">
+                                <option value="card">Carte Bancaire Maroc (simulé)</option>
+                                <option value="wallet">Portefeuille SafarShare (simulé)</option>
+                                <option value="cashplus">Code CashPlus (simulé)</option>
+                            </select>
+                        </div>
+
+                        <div style="background:var(--bg-light); padding:0.9rem; border-radius:8px; margin-bottom:1rem; display:flex; justify-content:space-between; align-items:center;">
+                            <span>Total estimé (paiement simulé)</span>
+                            <strong id="total-price-preview" style="font-size:1.3rem; color:var(--deep-green);">-- MAD</strong>
+                        </div>
+
+                        <button type="submit" class="btn btn-reserve" style="width:100%;">Confirmer et payer (simulé)</button>
+                    </form>
+                    <p class="text-muted" style="font-size:0.8rem; margin-top:0.75rem; margin-bottom:0;">
+                        Règle d'annulation : gratuite (100%) jusqu'à 24h avant le départ ; 70% remboursé entre 24h et 2h ; impossible à moins de 2h.
+                    </p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+const stopsData = [
+    {% for stop in stops %}
+    {
+        name: {{ stop.city.name|json_encode|raw }},
+        lat: {{ stop.city.latitude }},
+        lon: {{ stop.city.longitude }},
+        time: {{ stop.departureAt|date('H:i')|json_encode|raw }},
+        dist: {{ stop.distanceFromStartKm }}
+    }{{ not loop.last ? ',' : '' }}
+    {% endfor %}
+];
+
+const routeCoords = {{ (trip.routeGeometryJson ? trip.routeGeometryJson : '[]')|raw }};
+
+document.addEventListener('DOMContentLoaded', () => {
+    const map = L.map('trip-map');
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const points = routeCoords.length >= 2 ? routeCoords : stopsData.map(s => [s.lat, s.lon]);
+    if (points.length >= 2) {
+        const line = L.polyline(points, { color: '#16A085', weight: 5, opacity: 0.9 }).addTo(map);
+        map.fitBounds(line.getBounds(), { padding: [30, 30] });
+    } else if (stopsData.length > 0) {
+        map.setView([stopsData[0].lat, stopsData[0].lon], 7);
+    }
+
+    stopsData.forEach((s, idx) => {
+        L.marker([s.lat, s.lon])
+            .addTo(map)
+            .bindPopup(`<strong>${idx + 1}. ${s.name}</strong><br>Passage : ${s.time} (${s.dist} km)`);
+    });
+
+    updatePricePreview();
+});
+
+function updatePricePreview() {
+    const bSel = document.getElementById('boarding_stop_id');
+    const aSel = document.getElementById('alighting_stop_id');
+    const seatsSel = document.getElementById('seats_booked');
+    const preview = document.getElementById('total-price-preview');
+    if (!bSel || !aSel || !seatsSel || !preview) return;
+
+    const bOpt = bSel.options[bSel.selectedIndex];
+    const aOpt = aSel.options[aSel.selectedIndex];
+    const bOrder = parseInt(bOpt.dataset.order, 10);
+    const aOrder = parseInt(aOpt.dataset.order, 10);
+    if (bOrder >= aOrder) {
+        preview.textContent = 'Sélection invalide';
+        return;
+    }
+    const unit = Math.max(0, parseFloat(aOpt.dataset.price) - parseFloat(bOpt.dataset.price));
+    const seats = parseInt(seatsSel.value, 10);
+    preview.textContent = (unit * seats).toFixed(0) + ' MAD';
+}
+</script>
+{% endblock %}
