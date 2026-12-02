@@ -40,7 +40,6 @@ Comptes de démonstration (mot de passe : `password123`) :
 ## Documentation
 
 - [Guide d'installation complet (`INSTALL.md`)](INSTALL.md)
-- [Explication détaillée du projet (`EXPLICATION_PROJET.md`)](EXPLICATION_PROJET.md)
 - [Modèle de données MCD/MLD (`docs/MODELE.md`)](docs/MODELE.md)
 - [Journal des décisions & questions à trancher (`docs/DECISIONS.md`)](docs/DECISIONS.md)
 - [Guide Power BI (`docs/POWERBI_GUIDE.md`)](docs/POWERBI_GUIDE.md)
